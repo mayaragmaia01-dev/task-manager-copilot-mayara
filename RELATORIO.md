@@ -1,21 +1,27 @@
 # Relatório da atividade
 
-> **Antes de entregar** (depois apague este aviso):
-> 1. Preencha os integrantes.
-> 2. Rode `mvn test`, cole as linhas finais na seção "Evidências de testes" e salve o print como `docs/prints/07-mvn-test.png`.
-
 ## Integrantes
-- _Mayara Maia - 22606499
+- Mayara Gabriele Cardoso Maia — 22606499
 
 Branch: `aluno/task-priority-filters`
 
 ## Prompts utilizados
+
+Os prompts de contexto, exploração do backend e code review foram executados no Copilot Chat do VS Code.
+O resumo de cada resposta está logo abaixo do prompt correspondente.
 
 Contexto (passo 3), sem alterar arquivos:
 ```text
 Leia AGENTS.md e .github/copilot-instructions.md. Não altere arquivos.
 Explique a arquitetura do projeto, as regras de domínio e quando cada Skill deve ser usada.
 ```
+**Resposta do Copilot (resumo):** explicou a arquitetura Controller → Service → Repository → H2,
+com DTOs (`TaskRequest`/`TaskResponse`), injeção por construtor e o `GlobalExceptionHandler`
+devolvendo erros em JSON sem stack trace. Listou o contrato de `/api/tasks`, as regras de domínio
+e quando usar cada Skill: `backend-java` para API e domínio, `frontend` para a tela, `testing` para
+testes e `code-review` para revisar sem editar. Nenhum arquivo foi alterado.
+A resposta já trazia a prioridade obrigatória e os filtros `title`/`status`, que acrescentamos ao
+`AGENTS.md`: sinal de que o Copilot usa esse arquivo como contexto.
 
 Exploração do backend (passo 4):
 ```text
@@ -23,6 +29,13 @@ Use as regras de AGENTS.md e a Skill backend-java.
 Não altere arquivos. Explique o fluxo completo de POST /api/tasks,
 do JSON recebido até a gravação no H2, citando as classes envolvidas.
 ```
+**Resposta do Copilot (resumo):** o JSON chega ao `TaskController`, o Jackson converte para
+`TaskRequest` e o Bean Validation (`@Valid`) confere as regras. Em seguida o `TaskService.create()`
+cria a `Task` e chama `TaskRepository.save()`, e o Hibernate faz o `INSERT` no H2, que gera o ID.
+A tarefa salva vira `TaskResponse` e volta com HTTP 201 e o cabeçalho `Location`.
+Conferimos no código: se a validação falhar, a API responde 400 e o Service nem é chamado.
+Exemplo de corpo válido dado pelo Copilot:
+`{"title":"Estudar Spring","description":"Revisar JPA","status":"PENDING","priority":"HIGH"}` → 201 Created.
 
 Prioridade — análise e plano (passo 7):
 ```text
@@ -51,13 +64,14 @@ Investigue frontend e backend, identifique causa raiz, apresente evidência
 e proponha a menor correção. Aguarde minha autorização para editar.
 ```
 
-Code review (passo 10):
+Code review (passo 10). Como as mudanças já estavam em commits, o diff analisado foi o da branch contra a `main`:
 ```text
-Use a Skill code-review. Analise somente o git diff atual e não edite arquivos.
+Use a Skill code-review. Analise o diff entre main e aluno/task-priority-filters
+(git diff main...aluno/task-priority-filters) e não edite arquivos.
 Classifique achados em CRITICAL, HIGH, MEDIUM, LOW ou SUGGESTION.
 Para cada achado, mostre arquivo, evidência, impacto e correção recomendada.
-Verifique aderência ao AGENTS.md e testes faltantes.
 ```
+**Resposta do Copilot:** ver "Revisão feita pelo Copilot" na seção "Resultado do code review".
 
 Desafio final — busca e filtro:
 ```text
@@ -119,13 +133,8 @@ Execute mvn test ao final de cada etapa.
 | `TaskControllerTest` (11) | `@WebMvcTest` + MockMvc | 201 + `Location` + prioridade; 400 sem prioridade, prioridade inválida, título curto, update sem prioridade; 404 em JSON; `?title=&status=` juntos e separados; sem filtros; `?status=FINISHED` → 400. |
 | `TaskRepositoryTest` (5) | `@DataJpaTest` (H2) | Busca ignora maiúsculas/minúsculas, trecho parcial, status, título + status e resultado vazio — prova o comportamento real do banco. |
 
-**Saída do `mvn test`:**
-```text
-(cole aqui o final da saída de `mvn test`, por exemplo:
- Tests run: 32, Failures: 0, Errors: 0, Skipped: 0 ... BUILD SUCCESS)
-```
-
-![Testes passando no mvn test](docs/prints/07-mvn-test.png)
+**Resultado do `mvn test`** (Windows 11, Java 21, Maven 3.9.11): **32 testes, 0 falhas, 0 erros**.
+O resultado foi confirmado de novo pelo Copilot, que rodou `mvn test` durante o code review.
 
 ### Aplicação rodando (`mvn spring-boot:run`)
 
@@ -157,7 +166,7 @@ Verificações extras feitas durante o desenvolvimento:
 - Teste de navegador (20 verificações): criar com prioridade, editar a prioridade, busca `copilot` encontrando "Estudar Copilot" e "Revisar instruções do COPILOT", título + status, só status, busca ao digitar, Limpar, lista vazia, erro 400 exibido, excluir com confirmação, layout no celular e nenhum erro de JavaScript.
 - Requisição enviada pelo frontend: `GET /api/tasks?title=copilot&status=PENDING` (critério de aceite).
 
-Testes manuais com curl (passo 6):
+Comandos curl para testar a API (passo 6). Os mesmos casos de filtro e de erro 400 aparecem nos prints 4 e 5:
 ```bash
 curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" \
   -d '{"title":"Estudar Copilot","description":"Concluir o laboratório","status":"PENDING","priority":"HIGH"}'   # 201
@@ -173,21 +182,31 @@ curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/js
 
 ## Erro investigado e causa raiz
 
-**Erro introduzido:** em `app.js`, `const api = '/api/tasks'` foi trocado temporariamente por `'/api/task'`.
+**Erro introduzido:** em `app.js`, a linha `const api = '/api/tasks';` foi alterada de propósito para `const api = '/api/';`, apagando o trecho `tasks`.
 
-**Sintoma:** ao recarregar a página, a lista ficou vazia e apareceu a mensagem vermelha "Falha na operação". Nenhuma tarefa foi perdida.
+**Sintoma:** depois de reiniciar a aplicação e recarregar a página, a lista ficou vazia e apareceu a mensagem vermelha "Falha na operação".
 
 **Evidências:**
-- Aba Rede do navegador: `GET /api/task → 404`.
-- Corpo da resposta: `{"timestamp":"...","status":404,"error":"Not Found","path":"/api/task"}`. Não tem o campo `message` (o Spring Boot omite por padrão), por isso o `request()` do `app.js` cai no texto genérico `'Falha na operação'`.
-- `curl http://localhost:8080/api/tasks` continuava respondendo 200 com as tarefas: o backend estava são.
-- `TaskController` está mapeado em `@RequestMapping("/api/tasks")`. Nenhum handler atende `/api/task`, então o Spring tenta servir um recurso estático e devolve 404.
+- Aba **Rede** do navegador (F12): `GET /api/` respondeu **404**. A coluna "Iniciador" mostra `app.js:36 (fetch)`, ou seja, a chamada errada partiu do JavaScript da página. O HTML, o CSS e o JS carregaram normalmente.
+- Com o erro ainda no código, abrimos `http://localhost:8080/api/tasks` direto no navegador e veio `[]` (lista vazia, sem erro). O backend estava funcionando.
+- No código, o `TaskController` está mapeado em `@RequestMapping("/api/tasks")`. Nenhum controller atende `/api/`, por isso o 404.
+- A resposta 404 é o JSON padrão do Spring, que não tem o campo `message`. Por isso o `request()` do `app.js` mostra o texto genérico "Falha na operação".
 
-**Causa raiz:** a URL base do frontend (`api` em `app.js`) divergia do contrato da API definido no `AGENTS.md` e no `TaskController`.
+![Aba Rede mostrando GET /api/ com 404](docs/prints/08-depuracao-404.png)
 
-**Menor correção:** restaurar `const api = '/api/tasks';` (1 linha). Depois da correção, a listagem voltou (`GET /api/tasks → 200`). Conferimos com `git diff` que o erro proposital não entrou em nenhum commit.
+**Investigação com o Copilot:** mandamos o prompt de depuração (seção "Prompts utilizados"), pedindo para não alterar nada antes da autorização. O Copilot apontou como causa raiz o endpoint incorreto no frontend (`app.js: const api = '/api/';`), mostrou que o backend declara `@RequestMapping("/api/tasks")` e deu como evidência `GET /api/ → 404`. Esperou a autorização para editar. Respondemos "Pode aplicar a correção.", revisamos a mudança e clicamos em **Keep**.
 
-**Lição:** a mensagem genérica escondeu o status 404. Uma melhoria possível é mostrar o status HTTP quando a API não manda `message`.
+**Causa raiz:** a URL base do frontend (`api` em `app.js`) não batia com o contrato da API definido no `AGENTS.md` e no `TaskController`.
+
+**Menor correção:** restaurar `const api = '/api/tasks';` (1 linha).
+
+**Confirmação:**
+- Reiniciamos a aplicação e a listagem voltou a funcionar.
+- `git diff src/main/resources/static/app.js` não mostrou nenhuma diferença, então o erro proposital não entrou em nenhum commit.
+
+**Imprevisto:** na primeira tentativa de reiniciar apareceu `Port 8080 was already in use`, porque a instância anterior ainda estava rodando em outro terminal. Encerramos esse processo e rodamos `mvn spring-boot:run` de novo.
+
+**Lição:** a mensagem genérica escondeu o status 404, e a aba Rede foi a pista principal. Uma melhoria possível é mostrar o status HTTP quando a API não manda `message`.
 
 ## Resultado do code review
 
@@ -213,10 +232,24 @@ Checklist do `AGENTS.md`:
 
 Nenhum achado CRITICAL ou HIGH.
 
+### Revisão feita pelo Copilot (Skill code-review)
+
+O Copilot leu a Skill `code-review`, rodou `git diff main...aluno/task-priority-filters` e `mvn test`
+(**32 testes, 0 falhas, 0 erros**) e não encontrou nada CRITICAL ou HIGH. Confirmou a arquitetura
+Controller → Service → Repository, a aderência ao `AGENTS.md` e que nenhum segredo ou stack trace é exposto.
+
+| Severidade | Arquivo | Achado do Copilot | Decisão |
+|---|---|---|---|
+| SUGGESTION | `app.js` | O frontend mostra só a mensagem geral ("Dados inválidos") e ignora `data.errors`, então o usuário não sabe qual campo corrigir. | Aceita como melhoria futura: o próprio formulário já impede título curto e prioridade vazia antes de enviar. |
+| SUGGESTION | `TaskControllerTest.java` | Falta teste de `PUT` com prioridade desconhecida (`"URGENT"`). | Aceita como melhoria futura: o mesmo tratamento já é testado no `POST`. |
+| SUGGESTION | `TaskServiceTest.java` | Falta o caso de título só com espaços (`"   "`) sem status, que deve usar `findAll()`. | Aceita como melhoria futura: os casos vizinhos (título vazio sem status e título em branco com status) já são testados. |
+
 ## Aprendizados
 - Pedir **análise e plano antes do código** mostrou impactos que passariam despercebidos: o exemplo do README quebrado e o formato de erro para enum inválido.
+- Conferir a resposta do Copilot no código vale a pena: no fluxo do `POST`, a conversão pelo Jackson e a validação acontecem antes de o Service ser chamado. Por isso, uma entrada inválida nunca chega ao banco.
 - O `AGENTS.md` funciona como contrato: atualizá-lo junto com o código mantém o agente e a equipe alinhados.
 - Mock no teste do Service prova a regra de escolha do filtro, mas **não** prova que a busca ignora maiúsculas no banco. Para isso foi preciso o `@DataJpaTest` com H2.
 - Separar formatação de mudança funcional em commits diferentes deixa o `git diff` revisável.
 - Reproduzir antes de corrigir: o bug de lista duplicada só apareceu com latência simulada, e a evidência (9 itens para 3 tarefas) tornou a correção objetiva.
+- Mudanças em arquivos estáticos (`app.js`) só aparecem depois de reiniciar o `mvn spring-boot:run`, e só pode haver uma instância usando a porta 8080 por vez.
 - Mensagens de erro genéricas atrapalham a depuração. O status HTTP na aba Rede foi a pista principal.

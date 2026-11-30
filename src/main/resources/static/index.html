@@ -46,7 +46,23 @@
         <h2>Tarefas</h2>
         <button id="reload" class="secondary">Atualizar</button>
       </div>
+      <form id="filter-form" class="filters" role="search">
+        <label>Buscar por título<input id="filter-title" type="search" placeholder="Ex.: copilot" maxlength="100"></label>
+        <label>Filtrar por status
+          <select id="filter-status">
+            <option value="">Todos</option>
+            <option value="PENDING">Pendente</option>
+            <option value="IN_PROGRESS">Em andamento</option>
+            <option value="DONE">Concluída</option>
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button type="submit">Filtrar</button>
+          <button type="button" id="clear-filters" class="secondary">Limpar</button>
+        </div>
+      </form>
       <div id="loading">Carregando...</div>
+      <p id="empty" class="subtitle" hidden></p>
       <ul id="tasks"></ul>
     </section>
   </main>

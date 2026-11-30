@@ -3,6 +3,14 @@ const form = document.querySelector('#task-form');
 const list = document.querySelector('#tasks');
 const message = document.querySelector('#message');
 const loading = document.querySelector('#loading');
+const empty = document.querySelector('#empty');
+const filterForm = document.querySelector('#filter-form');
+const filters = {
+  title: document.querySelector('#filter-title'),
+  status: document.querySelector('#filter-status')
+};
+let loadSeq = 0;
+let titleTimer;
 const fields = {
   id: document.querySelector('#task-id'),
   title: document.querySelector('#title'),
@@ -32,16 +40,38 @@ async function request(url, options = {}) {
   return data;
 }
 
+function hasFilters() {
+  return filters.title.value.trim() !== '' || filters.status.value !== '';
+}
+
+function listUrl() {
+  const params = new URLSearchParams();
+  const title = filters.title.value.trim();
+  if (title) params.set('title', title);
+  if (filters.status.value) params.set('status', filters.status.value);
+  const query = params.toString();
+  return query ? `${api}?${query}` : api;
+}
+
 async function load() {
+  const seq = ++loadSeq; // descarta respostas de buscas antigas que chegarem depois
   loading.hidden = false;
-  list.innerHTML = '';
+  empty.hidden = true;
   try {
-    const tasks = await request(api);
+    const tasks = await request(listUrl());
+    if (seq !== loadSeq) return;
+    list.innerHTML = '';
     tasks.forEach(render);
+    if (tasks.length === 0) {
+      empty.textContent = hasFilters() ? 'Nenhuma tarefa encontrada para os filtros informados.' : 'Nenhuma tarefa cadastrada.';
+      empty.hidden = false;
+    }
   } catch (e) {
+    if (seq !== loadSeq) return;
+    list.innerHTML = '';
     notify(e.message, 'error');
   } finally {
-    loading.hidden = true;
+    if (seq === loadSeq) loading.hidden = true;
   }
 }
 
@@ -96,6 +126,22 @@ form.addEventListener('submit', async e => {
     notify(err.message, 'error');
   }
 });
+
+filterForm.addEventListener('submit', e => {
+  e.preventDefault();
+  clearTimeout(titleTimer);
+  load();
+});
+filters.title.addEventListener('input', () => {
+  clearTimeout(titleTimer);
+  titleTimer = setTimeout(load, 300);
+});
+filters.status.addEventListener('change', load);
+document.querySelector('#clear-filters').onclick = () => {
+  filterForm.reset();
+  clearTimeout(titleTimer);
+  load();
+};
 
 document.querySelector('#cancel').onclick = reset;
 document.querySelector('#reload').onclick = load;

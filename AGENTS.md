@@ -19,7 +19,7 @@ Controller -> Service -> Repository -> H2
 
 ## Contrato
 Base: `/api/tasks`
-- GET `/api/tasks`
+- GET `/api/tasks` (filtros opcionais e combináveis: `title` = trecho do título, sem diferenciar maiúsculas; `status`)
 - GET `/api/tasks/{id}`
 - POST `/api/tasks`
 - PUT `/api/tasks/{id}`

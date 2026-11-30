@@ -1,6 +1,7 @@
 package br.edu.taskmanager.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -12,6 +13,7 @@ import br.edu.taskmanager.entity.TaskPriority;
 import br.edu.taskmanager.entity.TaskStatus;
 import br.edu.taskmanager.exception.TaskNotFoundException;
 import br.edu.taskmanager.service.TaskService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -96,5 +98,61 @@ class TaskControllerTest {
         mvc.perform(get("/api/tasks/99"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.message").value("Tarefa não encontrada: 99"));
+    }
+
+    // ---- Busca por título e filtro por status ----
+
+    @Test
+    void shouldPassTitleAndStatusFiltersToService() throws Exception {
+        // Arrange
+        when(service.findAll("copilot", TaskStatus.PENDING)).thenReturn(List.of(
+            new TaskResponse(1L, "Estudar Copilot", null, TaskStatus.PENDING, TaskPriority.HIGH)));
+        // Act + Assert
+        mvc.perform(get("/api/tasks").param("title", "copilot").param("status", "PENDING"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].title").value("Estudar Copilot"));
+        verify(service).findAll("copilot", TaskStatus.PENDING);
+    }
+
+    @Test
+    void shouldAcceptTitleFilterAlone() throws Exception {
+        // Arrange
+        when(service.findAll("copilot", null)).thenReturn(List.of());
+        // Act + Assert
+        mvc.perform(get("/api/tasks").param("title", "copilot"))
+            .andExpect(status().isOk());
+        verify(service).findAll("copilot", null);
+    }
+
+    @Test
+    void shouldAcceptStatusFilterAlone() throws Exception {
+        // Arrange
+        when(service.findAll(null, TaskStatus.DONE)).thenReturn(List.of());
+        // Act + Assert
+        mvc.perform(get("/api/tasks").param("status", "DONE"))
+            .andExpect(status().isOk());
+        verify(service).findAll(null, TaskStatus.DONE);
+    }
+
+    @Test
+    void shouldListWithoutFilters() throws Exception {
+        // Arrange
+        when(service.findAll(null, null)).thenReturn(List.of());
+        // Act + Assert
+        mvc.perform(get("/api/tasks"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(0)));
+        verify(service).findAll(null, null);
+    }
+
+    @Test
+    void shouldReturn400WhenStatusFilterIsInvalid() throws Exception {
+        // Act + Assert
+        mvc.perform(get("/api/tasks").param("status", "FINISHED"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("Parâmetro inválido: status"))
+            .andExpect(jsonPath("$.errors.status", containsString("PENDING, IN_PROGRESS, DONE")));
+        verify(service, never()).findAll(any(), any());
     }
 }

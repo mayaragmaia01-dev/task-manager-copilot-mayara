@@ -5,8 +5,7 @@
 > 2. Rode `mvn test`, cole as linhas finais na seção "Evidências de testes" e salve o print como `docs/prints/07-mvn-test.png`.
 
 ## Integrantes
-- _Nome 1 — matrícula_
-- _Nome 2 — matrícula_
+- _Mayara Maia - 22606499
 
 Branch: `aluno/task-priority-filters`
 

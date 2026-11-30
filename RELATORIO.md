@@ -1,6 +1,8 @@
 # Relatório da atividade
 
-> **Antes de entregar:** preencha os integrantes e cole a saída do `mvn test` na seção "Evidências de testes" (ver observação lá).
+> **Antes de entregar** (depois apague este aviso):
+> 1. Preencha os integrantes.
+> 2. Rode `mvn test`, cole as linhas finais na seção "Evidências de testes" e salve o print como `docs/prints/07-mvn-test.png`.
 
 ## Integrantes
 - _Nome 1 — matrícula_
@@ -123,6 +125,34 @@ Execute mvn test ao final de cada etapa.
 (cole aqui o final da saída de `mvn test`, por exemplo:
  Tests run: 32, Failures: 0, Errors: 0, Skipped: 0 ... BUILD SUCCESS)
 ```
+
+![Testes passando no mvn test](docs/prints/07-mvn-test.png)
+
+### Aplicação rodando (`mvn spring-boot:run`)
+
+**1. Lista com prioridade e status.** Cada tarefa mostra o status e a prioridade, com cor por prioridade.
+
+![Lista de tarefas com prioridades](docs/prints/01-lista-com-prioridades.png)
+
+**2. Busca por título ignorando maiúsculas/minúsculas.** Digitando `copi`, aparecem "Estudar Copilot" e "Revisar COPILOT".
+
+![Busca por "copi"](docs/prints/02-busca-copi-ignora-maiusculas.png)
+
+**3. Busca sem resultado.** Mostra a mensagem de lista vazia em vez de uma tela em branco.
+
+![Busca sem resultado](docs/prints/03-busca-sem-resultado.png)
+
+**4. API com os dois filtros** (critério de aceite). `GET /api/tasks?title=copilot&status=PENDING` devolve só "Revisar COPILOT", que está pendente.
+
+![API filtrando por título e status](docs/prints/04-api-filtro-titulo-e-status.png)
+
+**5. API com status inválido.** `GET /api/tasks?status=FINISHED` responde 400 em JSON, informando os valores aceitos e sem stack trace.
+
+![API retornando 400](docs/prints/05-api-status-invalido-400.png)
+
+**6. Aplicação encerrada sem erro.** Ao desligar com Ctrl+C, o `mvn spring-boot:run` terminou com BUILD SUCCESS. Este print é da execução da aplicação, não dos testes.
+
+![Aplicação encerrada](docs/prints/06-aplicacao-encerrada.png)
 
 Verificações extras feitas durante o desenvolvimento:
 - Teste de navegador (20 verificações): criar com prioridade, editar a prioridade, busca `copilot` encontrando "Estudar Copilot" e "Revisar instruções do COPILOT", título + status, só status, busca ao digitar, Limpar, lista vazia, erro 400 exibido, excluir com confirmação, layout no celular e nenhum erro de JavaScript.

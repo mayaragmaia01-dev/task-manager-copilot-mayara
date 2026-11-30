@@ -1,0 +1,193 @@
+# Relatório da atividade
+
+> **Antes de entregar:** preencha os integrantes e cole a saída do `mvn test` na seção "Evidências de testes" (ver observação lá).
+
+## Integrantes
+- _Nome 1 — matrícula_
+- _Nome 2 — matrícula_
+
+Branch: `aluno/task-priority-filters`
+
+## Prompts utilizados
+
+Contexto (passo 3), sem alterar arquivos:
+```text
+Leia AGENTS.md e .github/copilot-instructions.md. Não altere arquivos.
+Explique a arquitetura do projeto, as regras de domínio e quando cada Skill deve ser usada.
+```
+
+Exploração do backend (passo 4):
+```text
+Use as regras de AGENTS.md e a Skill backend-java.
+Não altere arquivos. Explique o fluxo completo de POST /api/tasks,
+do JSON recebido até a gravação no H2, citando as classes envolvidas.
+```
+
+Prioridade — análise e plano (passo 7):
+```text
+Leia AGENTS.md e use backend-java, frontend e testing quando aplicável.
+Novo requisito: toda tarefa deve possuir prioridade LOW, MEDIUM ou HIGH.
+Não implemente ainda. Analise impactos em entidade, DTOs, serviço, API,
+frontend, validação e testes. Apresente um plano incremental e os arquivos afetados.
+```
+```text
+Implemente o plano em pequenas etapas. Preserve a arquitetura.
+Ao final de cada etapa, compile ou execute os testes relevantes.
+Não adicione frameworks nem dependências desnecessárias.
+```
+
+Testes (passo 8):
+```text
+Use a Skill testing. Revise TaskServiceTest e crie testes para a prioridade.
+Use Arrange, Act, Assert. Não enfraqueça asserções existentes.
+Execute mvn test e explique eventuais falhas.
+```
+
+Depuração (passo 9):
+```text
+A listagem deixou de funcionar. Não altere nada ainda.
+Investigue frontend e backend, identifique causa raiz, apresente evidência
+e proponha a menor correção. Aguarde minha autorização para editar.
+```
+
+Code review (passo 10):
+```text
+Use a Skill code-review. Analise somente o git diff atual e não edite arquivos.
+Classifique achados em CRITICAL, HIGH, MEDIUM, LOW ou SUGGESTION.
+Para cada achado, mostre arquivo, evidência, impacto e correção recomendada.
+Verifique aderência ao AGENTS.md e testes faltantes.
+```
+
+Desafio final — busca e filtro:
+```text
+Leia AGENTS.md e use backend-java, frontend e testing.
+Novo requisito: GET /api/tasks deve aceitar ?title= (trecho do título, sem diferenciar
+maiúsculas/minúsculas) e ?status=, separados ou combinados. Os filtros devem aparecer
+no frontend. Nenhum Controller pode acessar Repository diretamente.
+Não implemente ainda: apresente análise, plano incremental e arquivos afetados.
+```
+```text
+Implemente o plano em etapas: repository, service, controller, tratamento de erro,
+frontend e testes (service com Mockito, controller com MockMvc, repository com H2).
+Execute mvn test ao final de cada etapa.
+```
+
+## Plano proposto pelo Copilot
+
+**Prioridade**
+1. Criar `enum TaskPriority { LOW, MEDIUM, HIGH }` no pacote `entity`.
+2. `Task`: novo campo `priority` (`@Enumerated(STRING)`, `nullable = false`) no construtor e em `update`.
+3. DTOs: `TaskRequest.priority` com `@NotNull`; `TaskResponse.priority`.
+4. `TaskService`: repassar a prioridade em `create`, `update` e `toResponse`.
+5. `GlobalExceptionHandler`: devolver 400 no formato `ApiError` quando o JSON tiver valor fora do enum (hoje cairia no erro padrão do Spring, com outro formato).
+6. Frontend: `<select>` de prioridade (padrão Média), badge colorido na lista, preencher no "Editar".
+7. Testes: atualizar os existentes para o novo construtor, sem tirar asserções, e criar testes de prioridade e de validação HTTP.
+
+**Busca e filtro**
+1. `TaskRepository`: consultas derivadas `findByTitleContainingIgnoreCase`, `findByStatus` e `findByTitleContainingIgnoreCaseAndStatus`.
+2. `TaskService.findAll(title, status)`: aparar o título, tratar vazio como "sem filtro" e escolher a consulta certa. A regra fica no Service.
+3. `TaskController`: `@RequestParam(required = false)` para `title` e `status`, apenas repassando ao Service.
+4. `GlobalExceptionHandler`: 400 em `ApiError` para `?status=VALOR_INVALIDO`.
+5. Frontend: campo de busca, select de status ("Todos"), botões Filtrar/Limpar e mensagem de lista vazia.
+6. Testes nas três camadas.
+7. Atualizar `AGENTS.md` (regra de domínio e contrato) e o exemplo `curl` do README.
+
+## Alterações aceitas e rejeitadas
+
+| Decisão | Situação | Motivo |
+|---|---|---|
+| `priority` obrigatória (`@NotNull`), igual a `status` | Aceita | O requisito diz que toda tarefa *deve* ter prioridade; fica consistente com `status`. |
+| Valor padrão `MEDIUM` quando o cliente não envia prioridade | Rejeitada | Esconderia erro do cliente. O padrão Média ficou só no formulário do frontend. |
+| Filtro com 3 consultas derivadas do Spring Data | Aceita | Simples, legível e sem dependências novas. O Spring Data escapa `%` e `_` no `Containing`. |
+| Uma `@Query` JPQL com parâmetros nulos (`:title is null or ...`) | Rejeitada | Mais difícil de ler e testar, e parâmetros nulos em `lower()` têm comportamento frágil no Hibernate 6. |
+| `JpaSpecificationExecutor` / Criteria API | Rejeitada | Exagero para dois filtros. |
+| Handlers de 400 para JSON inválido e parâmetro inválido | Aceita | Cumpre o Definition of Done ("erros retornam JSON e status adequado") com o mesmo formato `ApiError`. |
+| Formatar `app.js`, `index.html` e `styles.css` em commit separado | Aceita | O código era de uma linha só; separar a formatação deixa o diff das features revisável. |
+| Busca enquanto digita (espera 300 ms) e filtro de status ao trocar o select | Aceita | Melhor uso; mantém também o botão Filtrar / Enter. |
+| Contador de requisições em `load()` | Aceita | Corrige itens duplicados (ver code review). |
+| Filtro por prioridade, ordenação, paginação | Rejeitada (fora do escopo) | Não pedidos nos critérios de aceite. |
+| Novas dependências | Nenhuma adicionada | `spring-boot-starter-test` já traz JUnit 5, Mockito, MockMvc e AssertJ. |
+
+## Evidências de testes
+
+32 testes automatizados (JUnit 5 + Mockito + MockMvc + H2), todos no formato Arrange/Act/Assert:
+
+| Classe | Tipo | O que cobre |
+|---|---|---|
+| `TaskServiceTest` (16) | Unitário (Mockito) | 4 testes originais preservados; item inexistente em update/delete; prioridade em create, update e findById; filtros: sem filtro, só título, título com espaços, só status, título + status, título em branco. |
+| `TaskControllerTest` (11) | `@WebMvcTest` + MockMvc | 201 + `Location` + prioridade; 400 sem prioridade, prioridade inválida, título curto, update sem prioridade; 404 em JSON; `?title=&status=` juntos e separados; sem filtros; `?status=FINISHED` → 400. |
+| `TaskRepositoryTest` (5) | `@DataJpaTest` (H2) | Busca ignora maiúsculas/minúsculas, trecho parcial, status, título + status e resultado vazio — prova o comportamento real do banco. |
+
+**Saída do `mvn test`:**
+```text
+(cole aqui o final da saída de `mvn test`, por exemplo:
+ Tests run: 32, Failures: 0, Errors: 0, Skipped: 0 ... BUILD SUCCESS)
+```
+
+Verificações extras feitas durante o desenvolvimento:
+- Teste de navegador (20 verificações): criar com prioridade, editar a prioridade, busca `copilot` encontrando "Estudar Copilot" e "Revisar instruções do COPILOT", título + status, só status, busca ao digitar, Limpar, lista vazia, erro 400 exibido, excluir com confirmação, layout no celular e nenhum erro de JavaScript.
+- Requisição enviada pelo frontend: `GET /api/tasks?title=copilot&status=PENDING` (critério de aceite).
+
+Testes manuais com curl (passo 6):
+```bash
+curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" \
+  -d '{"title":"Estudar Copilot","description":"Concluir o laboratório","status":"PENDING","priority":"HIGH"}'   # 201
+curl -i "http://localhost:8080/api/tasks?title=copilot&status=PENDING"                                           # 200
+curl -i "http://localhost:8080/api/tasks?title=COPILOT"                                                          # 200, ignora maiúsculas
+curl -i "http://localhost:8080/api/tasks?status=DONE"                                                            # 200
+curl -i "http://localhost:8080/api/tasks?status=FINISHED"                                                        # 400
+curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" \
+  -d '{"title":"ab","status":"PENDING","priority":"LOW"}'                                                         # 400 (título)
+curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" \
+  -d '{"title":"Estudar","status":"PENDING","priority":"URGENT"}'                                                 # 400 (prioridade)
+```
+
+## Erro investigado e causa raiz
+
+**Erro introduzido:** em `app.js`, `const api = '/api/tasks'` foi trocado temporariamente por `'/api/task'`.
+
+**Sintoma:** ao recarregar a página, a lista ficou vazia e apareceu a mensagem vermelha "Falha na operação". Nenhuma tarefa foi perdida.
+
+**Evidências:**
+- Aba Rede do navegador: `GET /api/task → 404`.
+- Corpo da resposta: `{"timestamp":"...","status":404,"error":"Not Found","path":"/api/task"}`. Não tem o campo `message` (o Spring Boot omite por padrão), por isso o `request()` do `app.js` cai no texto genérico `'Falha na operação'`.
+- `curl http://localhost:8080/api/tasks` continuava respondendo 200 com as tarefas: o backend estava são.
+- `TaskController` está mapeado em `@RequestMapping("/api/tasks")`. Nenhum handler atende `/api/task`, então o Spring tenta servir um recurso estático e devolve 404.
+
+**Causa raiz:** a URL base do frontend (`api` em `app.js`) divergia do contrato da API definido no `AGENTS.md` e no `TaskController`.
+
+**Menor correção:** restaurar `const api = '/api/tasks';` (1 linha). Depois da correção, a listagem voltou (`GET /api/tasks → 200`). Conferimos com `git diff` que o erro proposital não entrou em nenhum commit.
+
+**Lição:** a mensagem genérica escondeu o status 404. Uma melhoria possível é mostrar o status HTTP quando a API não manda `message`.
+
+## Resultado do code review
+
+Revisão do `git diff main...aluno/task-priority-filters` com a Skill code-review:
+
+| Severidade | Arquivo | Evidência | Impacto | Ação |
+|---|---|---|---|---|
+| MEDIUM | `app.js` (`load`) | Código original: `list.innerHTML=''` antes do `await` e `render` depois. Com várias chamadas simultâneas (Atualizar clicado várias vezes, ou a busca ao digitar), cada resposta acrescenta itens. Reproduzido com latência de 300 ms: **9 itens na tela para 3 tarefas**. | Lista duplicada ou de um filtro antigo. | **Corrigido**: contador `loadSeq` descarta respostas antigas e limpa a lista só na hora de desenhar. Mesmo cenário agora: 3 itens. |
+| MEDIUM | `TaskRequest.java` | `@NotNull TaskPriority priority` | Mudança incompatível: clientes que não mandam `priority` (como o `curl` do README) recebem 400. | **Corrigido**: README e `AGENTS.md` atualizados. Decisão de não usar padrão registrada acima. |
+| LOW | `Task.java` | Coluna `priority` `nullable = false` | Hoje é seguro (`ddl-auto=create-drop`, H2 em memória). Num banco persistente com `update`, linhas antigas quebrariam a criação da coluna. | Documentado. Se o banco for persistente, usar migração com `DEFAULT 'MEDIUM'`. |
+| LOW | `TaskService.findAll` | Consultas sem `ORDER BY` | A ordem depende do banco (no H2 sai por id). | Sugestão futura: `Sort.by("id")`. |
+| LOW | `TaskController` | `?status=pending` (minúsculo) → 400 | O cliente precisa mandar o enum em maiúsculas. | Aceito: a mensagem 400 lista os valores válidos, e o frontend usa os valores certos. |
+| SUGGESTION | `GlobalExceptionHandler` | Sem handler genérico para `Exception` | Erros 500 seguem o padrão do Spring (JSON, sem stack trace, por causa de `include-stacktrace=never`), mas em outro formato. | Pode virar um handler 500 com `ApiError` e mensagem genérica. |
+| SUGGESTION | `upper(title) like` | Busca sem índice | Varredura completa da tabela. Irrelevante neste tamanho de dados. | Nenhuma ação. |
+
+Checklist do `AGENTS.md`:
+- Controller → Service → Repository preservado (`grep repository controller/` sem resultados).
+- DTOs na entrada e na saída; injeção por construtor.
+- Validação no DTO e erros em JSON (400/404).
+- Sem segredos e sem stack trace exposto.
+- Nenhuma dependência adicionada.
+- Testes para cada comportamento novo.
+
+Nenhum achado CRITICAL ou HIGH.
+
+## Aprendizados
+- Pedir **análise e plano antes do código** mostrou impactos que passariam despercebidos: o exemplo do README quebrado e o formato de erro para enum inválido.
+- O `AGENTS.md` funciona como contrato: atualizá-lo junto com o código mantém o agente e a equipe alinhados.
+- Mock no teste do Service prova a regra de escolha do filtro, mas **não** prova que a busca ignora maiúsculas no banco. Para isso foi preciso o `@DataJpaTest` com H2.
+- Separar formatação de mudança funcional em commits diferentes deixa o `git diff` revisável.
+- Reproduzir antes de corrigir: o bug de lista duplicada só apareceu com latência simulada, e a evidência (9 itens para 3 tarefas) tornou a correção objetiva.
+- Mensagens de erro genéricas atrapalham a depuração. O status HTTP na aba Rede foi a pista principal.

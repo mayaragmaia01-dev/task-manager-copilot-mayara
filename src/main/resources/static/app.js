@@ -7,8 +7,11 @@ const fields = {
   id: document.querySelector('#task-id'),
   title: document.querySelector('#title'),
   description: document.querySelector('#description'),
-  status: document.querySelector('#status')
+  status: document.querySelector('#status'),
+  priority: document.querySelector('#priority')
 };
+const STATUS_LABELS = { PENDING: 'Pendente', IN_PROGRESS: 'Em andamento', DONE: 'Concluída' };
+const PRIORITY_LABELS = { LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta' };
 
 function notify(text, type = 'success') {
   message.textContent = text;
@@ -45,15 +48,19 @@ async function load() {
 function render(task) {
   const li = document.createElement('li');
   li.className = 'task';
-  li.innerHTML = `<div class="row"><div><h3></h3><p></p><span class="badge"></span></div><div class="task-actions"><button class="edit secondary">Editar</button><button class="delete">Excluir</button></div></div>`;
+  li.innerHTML = `<div class="row"><div><h3></h3><p></p><span class="badge status"></span> <span class="badge priority"></span></div><div class="task-actions"><button class="edit secondary">Editar</button><button class="delete">Excluir</button></div></div>`;
   li.querySelector('h3').textContent = task.title;
   li.querySelector('p').textContent = task.description || 'Sem descrição';
-  li.querySelector('.badge').textContent = task.status;
+  li.querySelector('.badge.status').textContent = STATUS_LABELS[task.status] || task.status;
+  const priorityBadge = li.querySelector('.badge.priority');
+  priorityBadge.textContent = `Prioridade ${PRIORITY_LABELS[task.priority] || task.priority}`;
+  priorityBadge.classList.add(`priority-${task.priority}`);
   li.querySelector('.edit').onclick = () => {
     fields.id.value = task.id;
     fields.title.value = task.title;
     fields.description.value = task.description || '';
     fields.status.value = task.status;
+    fields.priority.value = task.priority;
     document.querySelector('#cancel').hidden = false;
     scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -73,7 +80,12 @@ function render(task) {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const payload = { title: fields.title.value, description: fields.description.value, status: fields.status.value };
+  const payload = {
+    title: fields.title.value,
+    description: fields.description.value,
+    status: fields.status.value,
+    priority: fields.priority.value
+  };
   try {
     const id = fields.id.value;
     await request(id ? `${api}/${id}` : api, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });

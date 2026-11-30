@@ -17,13 +17,22 @@
         <input id="task-id" type="hidden">
         <label>Título<input id="title" required minlength="3" maxlength="100"></label>
         <label>Descrição<textarea id="description" maxlength="500"></textarea></label>
-        <label>Status
-          <select id="status">
-            <option>PENDING</option>
-            <option>IN_PROGRESS</option>
-            <option>DONE</option>
-          </select>
-        </label>
+        <div class="form-row">
+          <label>Status
+            <select id="status">
+              <option value="PENDING">Pendente</option>
+              <option value="IN_PROGRESS">Em andamento</option>
+              <option value="DONE">Concluída</option>
+            </select>
+          </label>
+          <label>Prioridade
+            <select id="priority" required>
+              <option value="LOW">Baixa</option>
+              <option value="MEDIUM" selected>Média</option>
+              <option value="HIGH">Alta</option>
+            </select>
+          </label>
+        </div>
         <div>
           <button type="submit">Salvar</button>
           <button type="button" id="cancel" class="secondary" hidden>Cancelar</button>

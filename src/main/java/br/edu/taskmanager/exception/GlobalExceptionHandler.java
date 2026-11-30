@@ -1,10 +1,22 @@
 package br.edu.taskmanager.exception;
-import java.time.Instant; import java.util.LinkedHashMap; import java.util.Map;
-import org.springframework.http.*; import org.springframework.web.bind.MethodArgumentNotValidException; import org.springframework.web.bind.annotation.*;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import java.time.Instant; import java.util.Arrays; import java.util.LinkedHashMap; import java.util.Map; import java.util.stream.Collectors;
+import org.springframework.http.*; import org.springframework.http.converter.HttpMessageNotReadableException; import org.springframework.web.bind.MethodArgumentNotValidException; import org.springframework.web.bind.annotation.*;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
  @ExceptionHandler(TaskNotFoundException.class)
  ResponseEntity<ApiError> notFound(TaskNotFoundException ex){return ResponseEntity.status(404).body(new ApiError(Instant.now(),404,ex.getMessage(),Map.of()));}
  @ExceptionHandler(MethodArgumentNotValidException.class)
  ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex){Map<String,String> errors=new LinkedHashMap<>();ex.getBindingResult().getFieldErrors().forEach(e->errors.putIfAbsent(e.getField(),e.getDefaultMessage()));return ResponseEntity.badRequest().body(new ApiError(Instant.now(),400,"Dados inválidos",errors));}
+ // JSON malformado ou valor fora do enum (ex.: "priority":"URGENT") -> 400 no mesmo formato ApiError, sem detalhes internos.
+ @ExceptionHandler(HttpMessageNotReadableException.class)
+ ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex){
+  Map<String,String> errors=new LinkedHashMap<>();
+  if(ex.getCause() instanceof InvalidFormatException ife && ife.getTargetType()!=null && ife.getTargetType().isEnum() && !ife.getPath().isEmpty()){
+   String field=ife.getPath().get(ife.getPath().size()-1).getFieldName();
+   errors.put(field,"valores aceitos: "+enumValues(ife.getTargetType()));
+  }
+  return ResponseEntity.badRequest().body(new ApiError(Instant.now(),400,"Corpo da requisição inválido",errors));
+ }
+ private static String enumValues(Class<?> type){return Arrays.stream(type.getEnumConstants()).map(Object::toString).collect(Collectors.joining(", "));}
 }

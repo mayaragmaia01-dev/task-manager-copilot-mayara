@@ -29,6 +29,7 @@ Base: `/api/tasks`
 - title: obrigatório, entre 3 e 100 caracteres.
 - description: máximo de 500 caracteres.
 - status: PENDING, IN_PROGRESS ou DONE.
+- priority: obrigatória; LOW, MEDIUM ou HIGH (valor fora da lista retorna 400).
 
 ## Segurança e qualidade
 - Nunca incluir segredos ou credenciais.
